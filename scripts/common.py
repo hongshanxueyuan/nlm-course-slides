@@ -63,8 +63,8 @@ SECTION_ID_PREFIX_RE = re.compile(r"^\s*([一二三四五六七八九十百千�
 
 SECTION_PREFIX_RE = re.compile(
     r"^\s*(?:"
-    r"第\s*[一二三四五六七八九十百千万零两\d]+\s*[章节讲部分单元课]|"
-    r"[一二三四五六七八九十百千万零两\d]+(?:[.\-、]\d+)*[.\-、)]?|"
+    r"第\s*[一二三四五六七八九十百千万零两\d]+\s*(?:章|节|讲|部分|单元|课)|"
+    r"[一二三四五六七八九十百千万零两\d]+(?:[.\-、]\d+)*(?:[.\-、)](?!\d)|\s+)|"
     r"\(\d+(?:\.\d+)*\)|"
     r"（\d+(?:\.\d+)*）"
     r")\s*"
@@ -301,11 +301,7 @@ def title_starts_with_section_id(title: str, section_id: str) -> bool:
 
 
 def strip_section_prefix(title: str) -> str:
-    cleaned = title.strip()
-    previous = None
-    while cleaned and cleaned != previous:
-        previous = cleaned
-        cleaned = SECTION_PREFIX_RE.sub("", cleaned).strip()
+    cleaned = SECTION_PREFIX_RE.sub("", title.strip(), count=1).strip()
     return cleaned or title.strip()
 
 
@@ -493,21 +489,6 @@ def _normalize_explicit_page_content(page_content: list[str]) -> list[str]:
     if not pages:
         raise RuntimeError("page_content must contain at least one page")
     return pages
-
-
-def _remove_duplicate_cover_heading(pages: list[str], *, title: str) -> list[str]:
-    if not pages:
-        return pages
-
-    first_line = pages[0].splitlines()[0]
-    match = re.match(r"^#{1,6}\s+(.+)$", first_line)
-    if not match or match.group(1).strip() != title:
-        return pages
-
-    remaining_body = _clean_page_body("\n".join(pages[0].splitlines()[1:]))
-    if remaining_body:
-        return [remaining_body, *pages[1:]]
-    return pages[1:]
 
 
 def _chunk_units(units: list[str], chunk_count: int) -> list[str]:
@@ -1330,7 +1311,6 @@ def materialize_section_markdown(
         )
     if include_cover:
         cover_title = strip_section_prefix(section.title)
-        pages = _remove_duplicate_cover_heading(pages, title=cover_title)
         pages = _collapse_units_to_page_limit(
             pages,
             max_pages=HTML_PAGINATION_COVER_BODY_MAX_PAGES,
