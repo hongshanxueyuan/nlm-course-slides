@@ -116,7 +116,7 @@ class HtmlPaginationWorkerTest(unittest.TestCase):
             self.assertEqual("medium", requests[0]["reasoning"]["effort"])
             self.assertEqual(json.loads(common.HTML_PAGINATION_SCHEMA_PATH.read_text(encoding="utf-8")), requests[0]["text"]["format"]["schema"])
 
-    def test_twenty_model_pages_are_cleaned_once_and_merged_without_losing_text(self) -> None:
+    def test_nineteen_model_pages_and_cover_preserve_all_text(self) -> None:
         with tempfile.TemporaryDirectory() as tempdir:
             root = Path(tempdir)
             workers = root / "workers"
@@ -135,12 +135,12 @@ class HtmlPaginationWorkerTest(unittest.TestCase):
                 common.materialize_markdown_artifacts(manifest, output_dir=root / "output")
             section = manifest.sections[0]
             markdown = (root / "output" / section.md_name).read_text(encoding="utf-8")
-            self.assertEqual(19, section.page_count)
+            self.assertEqual(20, section.page_count)
             self.assertEqual(section.page_content, common.parse_canonical_markdown_pages(markdown, section_title=section.title, output_stem=Path(section.md_name).stem))
             self.assertEqual(raw, json.loads((workers / "section-0001.model.json").read_text(encoding="utf-8")))
             self.assertEqual(2, markdown.count("## Same"))
             self.assertEqual("# HTML section", section.page_content[0])
-            self.assertNotIn("# HTML section", section.page_content[1:])
+            self.assertEqual("# HTML section", section.page_content[1])
             for fragment in ["First detail.", "Second detail.", *[f"Detail {index}." for index in range(3, 19)]]:
                 self.assertEqual(1, markdown.count(fragment))
 
@@ -438,7 +438,7 @@ class HtmlPaginationWorkerTest(unittest.TestCase):
             with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
                 self.assertEqual(0, list_course_sections.main())
             report = json.loads((output / "section-list.json").read_text(encoding="utf-8"))
-            expected = ["    - Parent\n\n        - Child  ", "Final line  "]
+            expected = ["    - Parent\n\n        - Child  ", "## Gallery\n\nFinal line  "]
             for section, expected_page in zip(report["sections"], expected):
                 markdown = (output / section["md_name"]).read_text(encoding="utf-8")
                 self.assertEqual(expected_page, section["page_content"][-1])

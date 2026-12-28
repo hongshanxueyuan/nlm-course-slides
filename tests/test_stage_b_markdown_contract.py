@@ -383,7 +383,7 @@ class StageBMarkdownContractTest(unittest.TestCase):
                     ),
                 )
 
-    def test_stage_b_removes_cover_title_from_first_body_page(self) -> None:
+    def test_stage_b_preserves_cover_title_in_first_body_page(self) -> None:
         cover_title = "从 AI 建议转向建议执行监督闭环"
         body_pages = [
             f"# {cover_title}\n\n本节介绍的是{cover_title}。",
@@ -423,7 +423,7 @@ class StageBMarkdownContractTest(unittest.TestCase):
                 self.assertEqual(
                     [
                         f"# {cover_title}",
-                        f"本节介绍的是{cover_title}。",
+                        f"# {cover_title}\n\n本节介绍的是{cover_title}。",
                         f"## {cover_title}\n\n后续正文。",
                     ],
                     section["page_content"],
@@ -437,6 +437,42 @@ class StageBMarkdownContractTest(unittest.TestCase):
                         output_stem=Path(section["md_name"]).stem,
                     ),
                 )
+
+    def test_stage_b_preserves_numbered_title_in_cover_and_body(self) -> None:
+        cases = [
+            ("2.6", "五项核心设计原则"),
+            ("3.4", "八大价值阶段与核心能力"),
+            ("3.6", "三大核心业务循环"),
+        ]
+        for block_type in ("imagesgallery", "html"):
+            with self.subTest(block_type=block_type), tempfile.TemporaryDirectory() as tmpdir:
+                root = Path(tmpdir)
+                manifest_path = root / "manifest.json"
+                manifest_path.write_text(
+                    json.dumps(
+                        {
+                            "course_title": "测试课程",
+                            "sections": [
+                                {
+                                    "id": section_id,
+                                    "title": f"{section_id} {title}",
+                                    "block_type": block_type,
+                                    "page_content": [f"## {title}\n\n正文内容。"],
+                                    "page_count": 1,
+                                }
+                                for section_id, title in cases
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                payload, output_dir = self._run_stage_b(manifest_path)
+                for section, (_, title) in zip(payload["sections"], cases, strict=True):
+                    expected_pages = [f"# {title}", f"## {title}\n\n正文内容。"]
+                    md_body = (output_dir / section["md_name"]).read_text(encoding="utf-8")
+                    self.assertEqual(expected_pages, section["page_content"])
+                    self.assertEqual(common.serialize_canonical_markdown(expected_pages), md_body)
 
     def test_stage_b_merges_imagesgallery_pages_before_adding_cover(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -63,6 +63,34 @@ class CourseSceneManifestTest(unittest.TestCase):
         self.assertNotIn("MARKDOWN_PAGINATION_PROMPT", standard_prompt)
         self.assertNotIn("## 任务描述", standard_prompt)
 
+    def test_section_prefix_removal_preserves_numbers_in_the_title(self) -> None:
+        cases = {
+            "3.4 八大价值阶段与核心能力": "八大价值阶段与核心能力",
+            "3.6 三大核心业务循环": "三大核心业务循环",
+            "2.6 五项核心设计原则": "五项核心设计原则",
+            "一体化业务": "一体化业务",
+            "十二生肖与五行": "十二生肖与五行",
+            "2025年市场趋势": "2025年市场趋势",
+            "3.14圆周率": "3.14圆周率",
+            "3.4 2025 市场趋势": "2025 市场趋势",
+            "3.4 三、业务流程": "三、业务流程",
+            "1.2 测试小节": "测试小节",
+            "三、业务流程": "业务流程",
+            "第十二章 智能体": "智能体",
+            "第十二部分 三大循环": "三大循环",
+            "(1.2) 三大循环": "三大循环",
+            "（1.2）三大循环": "三大循环",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(expected, common.strip_section_prefix(title))
+
+    def test_focus_prompt_preserves_cover_title_numbers(self) -> None:
+        for scene in (common.COURSE_SCENE_STANDARD, common.COURSE_SCENE_OVERSEAS):
+            with self.subTest(scene=scene):
+                prompt = common.build_focus_prompt("3.6 三大核心业务循环", course_scene=scene)
+                self.assertEqual("文稿题目：三大核心业务循环", prompt.splitlines()[0])
+
     def test_scene_prompts_are_separate_from_html_pagination_rules(self) -> None:
         pagination_rules = common.load_html_pagination_rules()
         self.assertIn("正文分页结果**不得超过 19 页**", pagination_rules)
